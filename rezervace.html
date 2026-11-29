@@ -55,10 +55,15 @@ main{max-width:620px;margin:0 auto;padding:28px max(20px,env(safe-area-inset-rig
 .size .p{font-family:var(--f-display);font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
 .size .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity}
-.day{appearance:none;font:inherit;color:inherit;flex:none;scroll-snap-align:start;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:10px 0;width:64px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:0}
+.day{appearance:none;font:inherit;color:inherit;flex:none;scroll-snap-align:start;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:10px 0;width:76px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:0}
 .day .wd{font-size:12px;color:var(--muted);text-transform:uppercase;font-weight:600}
 .day .d{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1.1}
 .day .m{font-size:12px;color:var(--muted)}
+.day .cap{font-size:11px;font-weight:700;margin-top:4px;color:var(--pine)}
+.day .cap.low{color:var(--gold)}
+.day .cap.full{color:var(--red)}
+.day:disabled{opacity:.5;cursor:default}
+.day[aria-pressed="true"] .cap{color:#E7C16F}
 .day[aria-pressed="true"]{border-color:var(--pine);background:var(--pine);color:#fff}
 .day[aria-pressed="true"] .wd,.day[aria-pressed="true"] .m{color:#D9E3DA}
 .field{display:flex;flex-direction:column;gap:5px}
@@ -128,8 +133,10 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 
     <div class="step" id="step-day" hidden>
       <h2><span class="n">3</span>Kdy si pro něj přijdete?</h2>
+      <p class="small" style="margin:0">Rezervované stromky vydáváme ve vybrané dny.</p>
       <div class="days" id="days" role="group" aria-label="Den vyzvednutí"></div>
-      <p class="small">Rezervace platí jen ve vybraný den od 10 do 17 hodin.</p>
+      <p class="small" id="no-days" hidden>Rezervace na letošní sezónu jsou už uzavřené. Přijďte si vybrat přímo na místo, nebo zavolejte na 705 919 580.</p>
+      <p class="small">Rezervace platí jen ve vybraný den od 10 do 17 hodin. V ostatní dny prodáváme normálně na místě, jen bez rezervace.</p>
     </div>
 
     <div class="step" id="step-contact" hidden>
@@ -190,10 +197,14 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
     SIZES.forEach(function(s){if(pr[s.k]==null)return;var b=el('button',{type:'button',cls:'size','aria-pressed':state.size===s.k?'true':'false'},[s.tag?el('span',{cls:'tag',text:s.tag}):null,el('span',{cls:'h',text:s.n}),el('span',{cls:'p',text:kc(pr[s.k])})]);
       b.addEventListener('click',function(){state.size=s.k;renderAll();$('step-day').scrollIntoView({behavior:'smooth',block:'nearest'})});box.appendChild(b)})}
 
-  function renderDays(){var box=$('days');if(box.children.length)return;var d=parseDay(offer.first_day),end=parseDay(offer.last_day);
-    while(d<=end){var k=iso(d);(function(k,d){var b=el('button',{type:'button',cls:'day','aria-pressed':'false','data-day':k,'aria-label':dayLong(k)},[
-      el('span',{cls:'wd',text:d.toLocaleDateString('cs-CZ',{weekday:'short'})}),el('span',{cls:'d',text:String(d.getDate())}),el('span',{cls:'m',text:d.toLocaleDateString('cs-CZ',{month:'short'})})]);
-      b.addEventListener('click',function(){state.day=k;renderAll();$('step-contact').scrollIntoView({behavior:'smooth',block:'start'})});box.appendChild(b)})(k,new Date(d));d.setDate(d.getDate()+1)}}
+  function renderDays(){var box=$('days');box.textContent='';var list=(offer&&offer.days)||[];
+    $('no-days').hidden=list.length>0;
+    list.forEach(function(it){var k=it.day,d=parseDay(k),full=it.left<=0;if(full&&state.day===k)state.day=null;
+      var b=el('button',{type:'button',cls:'day','aria-pressed':state.day===k?'true':'false','data-day':k,'aria-label':dayLong(k)+(full?', obsazeno':'')},[
+        el('span',{cls:'wd',text:d.toLocaleDateString('cs-CZ',{weekday:'short'})}),el('span',{cls:'d',text:String(d.getDate())}),el('span',{cls:'m',text:d.toLocaleDateString('cs-CZ',{month:'short'})}),
+        el('span',{cls:'cap'+(full?' full':it.left<=3?' low':''),text:full?'obsazeno':it.left<=3?'posl. '+it.left:'volno'})]);
+      if(full)b.disabled=true;
+      b.addEventListener('click',function(){state.day=k;renderAll();$('step-contact').scrollIntoView({behavior:'smooth',block:'start'})});box.appendChild(b)})}
 
   function summaryRows(box,code){box.textContent='';var pr=offer.prices[state.type]||{};
     [['Stromek',TYPES[state.type]],['Výška',(SIZES.find(function(s){return s.k===state.size})||{}).n],['Cena',kc(pr[state.size])],['Vyzvednutí',dayLong(state.day)+', 10–17 h'],['Kde','Areál Castle, Úpská 531, Svoboda nad Úpou']]
@@ -205,7 +216,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
     document.querySelectorAll('.day').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.day===state.day?'true':'false')});
     if(state.type&&state.size&&state.day)summaryRows($('summary'));$('submit').disabled=!valid()||busy}
 
-  var ERR={vyprodano:'Tento druh je bohužel už vyprodaný. Zkuste prosím druhý.',neplatny_den:'Vyberte prosím den mezi 30. 11. a 23. 12.',neplatny_telefon:'Zkontrolujte prosím telefonní číslo.',chybi_jmeno:'Vyplňte prosím jméno.',moc_rezervaci:'Na toto číslo už máte 3 rezervace. Pro víc stromků nám prosím zavolejte.'};
+  var ERR={vyprodano:'Tento druh je bohužel už vyprodaný. Zkuste prosím druhý.',neplatny_den:'Tento den už rezervace nepřijímáme. Vyberte prosím jiný.',den_plny:'Tento den je už plně obsazený. Vyberte prosím jiný.',neplatny_telefon:'Zkontrolujte prosím telefonní číslo.',chybi_jmeno:'Vyplňte prosím jméno.',moc_rezervaci:'Na toto číslo už máte 3 rezervace. Pro víc stromků nám prosím zavolejte.'};
   async function submit(e){e.preventDefault();if(!valid()||busy||!sb)return;if($('web').value){return}
     busy=true;$('submit').disabled=true;$('submit').textContent='Odesílám…';$('err').hidden=true;
     var r=await sb.rpc('stromky_reserve',{p_type:state.type,p_size:state.size,p_day:state.day,p_name:$('name').value.trim(),p_phone:$('phone').value.trim(),p_note:$('note').value.trim()});

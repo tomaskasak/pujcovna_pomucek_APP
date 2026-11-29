@@ -137,6 +137,10 @@ input[type=password]{font:inherit;font-size:16px;padding:10px 12px;border-radius
 .act-btns .tel{align-self:center}
 details.card summary{cursor:pointer;font-weight:600}
 .public-url{font-size:14px;word-break:break-all;margin:0;color:var(--fg);user-select:all}
+.pdays{display:flex;flex-wrap:wrap;gap:8px}
+.pday{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:6px 6px 6px 12px;font-weight:600;font-variant-numeric:tabular-nums}
+.pday button{appearance:none;border:0;background:var(--red-soft);color:var(--red);border-radius:999px;width:28px;height:28px;font:inherit;font-weight:700;cursor:pointer}
+.pday.past{opacity:.5}
 .act-btns{display:flex;gap:14px;justify-content:flex-end}
 .type-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .type-head .left{font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -194,6 +198,19 @@ details.card summary{cursor:pointer;font-weight:600}
       <summary>Propadlé rezervace (<span id="rez-old-count">0</span>)</summary>
       <div class="list" id="rez-old-list"></div>
     </details>
+    <div class="card">
+      <div class="label">Výdejní dny pro rezervace</div>
+      <p class="note">Zákazníci si můžou rezervovat jen na tyto dny. V ostatní dny se prodává normálně bez rezervace.</p>
+      <div class="pdays" id="pdays"></div>
+      <div class="grid2">
+        <div class="field"><label for="pday-new">Přidat den</label><input type="date" id="pday-new"></div>
+        <div class="field"><label for="max-day">Max. rezervací na den</label><input type="number" inputmode="numeric" id="max-day" min="1" max="500"></div>
+      </div>
+      <div class="grid2">
+        <button class="btn ghost" type="button" id="pday-add">Přidat den</button>
+        <button class="btn primary" type="button" id="pday-save">Uložit</button>
+      </div>
+    </div>
     <div class="card">
       <div class="label">Odkaz pro zákazníky</div>
       <p class="public-url" id="public-url"></p>
