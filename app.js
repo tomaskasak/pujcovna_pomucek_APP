@@ -196,7 +196,7 @@
   async function savePdays(){if(!sb)return;var mx=Math.min(500,Math.max(1,num('max-day')||15));var days=(pdraft!=null?pdraft:((cfg&&cfg.pickup_days)||[])).slice().sort();
     var r=await sb.from('stromky_config').update({pickup_days:days,max_per_day:mx,updated_at:new Date().toISOString()}).eq('id','main');
     blur();if(r.error){toast('Výdejní dny se neuložily.',true);return}pdraft=null;toast('Výdejní dny uloženy',true);scheduleLoad()}
-  function publicUrl(){return location.origin+location.pathname.replace(/[^\/]*$/,'')+'rezervace.html'}
+  function publicUrl(){return 'https://vanocni-stromky-svoboda.onrender.com/'}
 
   /* ---------- data ---------- */
   function mapSale(x){return {id:x.id,type:x.tree_type,size:x.size,price:Number(x.price)||0,pay:PAY[x.pay]?x.pay:'cash',at:x.sold_at,day:String(x.sale_day||''),by:x.seller||'',void:!!x.is_void,receipt:x.receipt_no||null,receiptAt:x.receipt_at||null}}
