@@ -5,7 +5,7 @@
   var TYPES=[{k:'smrk',n:'Smrk stříbrný'},{k:'jedle',n:'Jedle kavkazská'}];
   var SIZES=[{k:'s',n:'do 150 cm'},{k:'m',n:'150–200 cm'},{k:'l',n:'200–230 cm'},{k:'xl',n:'nad 230 cm'}];
   var PAY={cash:'hotově',card:'karta',qr:'QR'};
-  var pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false;
+  var CACHE_KEY='stromky-cache-v1', rezIds=null, pdraft=null, sb=null, cfg=null, sales=[], odbery=[], days={}, rez=[], started=false, lastAdded=null, toastTimer=null, pending=null, busy=false;
   var $=function(id){return document.getElementById(id)};
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a]);}
     (kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e;}
@@ -167,7 +167,7 @@
     f.appendChild(el('div',{cls:'row actions'},[el('span'),el('span',{cls:'act-btns'},btns)]));return f}
   function needLine(list){return TYPES.map(function(t){var parts=SIZES.map(function(s){var n=list.filter(function(r){return r.type===t.k&&r.size===s.k}).length;return n?n+'× '+s.n:null}).filter(Boolean);
     return parts.length?(t.k==='smrk'?'Smrk: ':'Jedle: ')+parts.join(', '):null}).filter(Boolean).join(' · ')+(list.some(function(r){return r.extra})?' · z toho ★ hustší a hezčí: '+list.filter(function(r){return r.extra}).length:'')}
-  function renderRez(){renderPdays();var box=$('rez-days');box.textContent='';var td=todayKey();
+  function renderRez(){renderPdays();renderNotifBtn();var box=$('rez-days');box.textContent='';var td=todayKey();
     var act=rez.filter(function(r){return r.status!=='cancelled'||r.day>=td});
     var upcoming={};act.forEach(function(r){if(r.day>=td){(upcoming[r.day]=upcoming[r.day]||[]).push(r)}});
     var keys=Object.keys(upcoming).sort();
@@ -198,6 +198,14 @@
   async function savePdays(){if(!sb)return;var mx=Math.min(500,Math.max(1,num('max-day')||15));var days=(pdraft!=null?pdraft:((cfg&&cfg.pickup_days)||[])).slice().sort();
     var r=await sb.from('stromky_config').update({pickup_days:days,max_per_day:mx,updated_at:new Date().toISOString()}).eq('id','main');
     blur();if(r.error){toast('Výdejní dny se neuložily.',true);return}pdraft=null;toast('Výdejní dny uloženy',true);scheduleLoad()}
+  function notifyRez(r){var title='Nová rezervace '+r.code;var body=tName(r.type)+' · '+sName(r.size)+(r.extra?' · ★ hustší a hezčí':'')+'\n'+dayLabel(r.day)+' · '+r.name;
+    toast(title+': '+tName(r.type).split(' ')[0]+' '+sName(r.size)+', '+dayLabel(r.day),true);
+    try{if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){navigator.serviceWorker.ready.then(function(reg){reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'rez-'+r.id,vibrate:[200,100,200]})})}}catch(e){}}
+  function renderNotifBtn(){var b=$('notif-btn'),n=$('notif-note');if(!b)return;
+    if(!('Notification' in window)){b.hidden=true;n.textContent='Tento prohlížeč upozornění neumí.';return}
+    if(Notification.permission==='granted'){b.hidden=true;n.textContent='Upozornění jsou v tomto telefonu zapnutá. Chodí, když je pokladna otevřená nebo spuštěná na pozadí.'}
+    else if(Notification.permission==='denied'){b.hidden=true;n.textContent='Upozornění jsou v prohlížeči zakázaná. Povol je v nastavení webu.'}
+    else{b.hidden=false;n.textContent='Zapni si upozornění, ať víš o každé nové rezervaci.'}}
   function publicUrl(){return 'https://vanocni-stromky-svoboda.onrender.com/'}
 
   /* ---------- data ---------- */
@@ -214,7 +222,10 @@
     setOffline(false);cfg=res[0].data;sales=(res[1].data||[]).map(mapSale);
     odbery=(res[2].data||[]).map(function(o){return {id:o.id,day:String(o.odber_day),smrk:Number(o.smrk)||0,jedle:Number(o.jedle)||0,note:o.note||'',void:!!o.is_void}});
     days={};(res[3].data||[]).forEach(function(d){days[String(d.day)]=d});
-    rez=(res[4].data||[]).map(function(r){return {id:r.id,code:r.code,type:r.tree_type,size:r.size,day:String(r.pickup_day),name:r.name,phone:r.phone,note:r.note||'',status:r.status,extra:!!r.extra}});
+    var prevIds=rezIds;rez=(res[4].data||[]).map(function(r){return {id:r.id,code:r.code,type:r.tree_type,size:r.size,day:String(r.pickup_day),name:r.name,phone:r.phone,note:r.note||'',status:r.status,extra:!!r.extra}});
+    rezIds={};rez.forEach(function(r){rezIds[r.id]=1});
+    if(prevIds){rez.forEach(function(r){if(!prevIds[r.id]&&r.status==='active')notifyRez(r)})}
+    try{localStorage.setItem(CACHE_KEY,JSON.stringify({cfg:cfg,sales:sales,odbery:odbery,days:days,rez:rez}))}catch(e){}
     renderAll();}
   var reloadTimer=null;function scheduleLoad(){clearTimeout(reloadTimer);reloadTimer=setTimeout(load,250)}
 
@@ -224,11 +235,14 @@
     $('sheet').hidden=false;$('sheet-back').hidden=false;$('pay-cash').focus();}
   function closeSheet(){pending=null;$('sheet').hidden=true;$('sheet-back').hidden=true;$('qr-img').textContent='';}
   function sheetPrice(){return Math.max(0,parseInt($('sheet-price').value,10)||0)}
+  var qrLoading=null;function loadQrLib(cb){if(window.QRCode)return cb();if(!qrLoading){qrLoading=[];var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload=s.onerror=function(){var l=qrLoading;qrLoading=null;l.forEach(function(f){f()})};document.head.appendChild(s)}qrLoading.push(cb)}
   function showQr(){if(!pending)return;var iban=toIban(cfg&&cfg.account);var p=sheetPrice();
     $('sheet-main').hidden=true;$('sheet-qr').hidden=false;$('sheet-cancel').hidden=true;var box=$('qr-img');box.textContent='';
     if(!iban){box.parentNode.hidden=false;$('qr-amt').textContent=kc(p);$('qr-info').textContent='Chybí číslo účtu. Doplň ho v záložce Ceník.';$('qr-paid').disabled=true;box.hidden=true;return}
     box.hidden=false;$('qr-paid').disabled=false;
     var now=new Date();var msg='Stromek '+tName(pending.type).split(' ')[0]+' '+sName(pending.size)+' '+now.getDate()+'.'+(now.getMonth()+1)+'.';
+    if(!window.QRCode){box.appendChild(el('p',{cls:'note',text:'Načítám QR kód…'}));loadQrLib(function(){box.textContent='';if(window.QRCode)new window.QRCode(box,{text:spd(iban,p,msg),width:480,height:480,correctLevel:window.QRCode.CorrectLevel.M});else box.appendChild(el('p',{cls:'note',text:'QR kód se nepodařilo načíst. Zkontroluj internet.'}))});return}
     if(window.QRCode){new window.QRCode(box,{text:spd(iban,p,msg),width:480,height:480,correctLevel:window.QRCode.CorrectLevel.M})}
     else{box.appendChild(el('p',{cls:'note',text:'QR kód se nepodařilo načíst. Zkontroluj internet.'}))}
     $('qr-amt').textContent=kc(p);
@@ -330,10 +344,15 @@
   $('export').addEventListener('click',exportSales);$('export-odbery').addEventListener('click',exportOdbery);
   $('seller').value=seller();$('seller').addEventListener('input',function(){try{localStorage.setItem('seller',$('seller').value.trim())}catch(e){}});
 
-  route();renderAll();
+  route();
+  var hasSession=false;try{hasSession=!!localStorage.getItem('stromky-pokladna-auth')}catch(e){}
+  try{var c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');if(c&&hasSession){cfg=c.cfg;sales=c.sales||[];odbery=c.odbery||[];days=c.days||{};rez=c.rez||[];$('login').hidden=true;$('app').hidden=false}}catch(e){}
+  renderAll();
   setInterval(renderHeader,60000);
-
-  if(!window.supabase){setOffline(true);return}
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
+  if(window.supabase)initSb();else window.__sbReady=initSb;
+  setTimeout(function(){if(!sb)setOffline(true)},15000);
+  function initSb(){if(sb||!window.supabase)return;
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,storageKey:'stromky-pokladna-auth'}});
   function showLogin(){$('login').hidden=false;$('app').hidden=true;setTimeout(function(){$('login-pass').focus()},50)}
   function start(){$('login').hidden=true;$('app').hidden=false;load();if(started)return;started=true;
@@ -348,10 +367,12 @@
     var r=await sb.auth.signInWithPassword({email:'pokladna@stromky-pokladna.cz',password:$('login-pass').value});btn.disabled=false;
     if(r.error){$('login-err').textContent=/invalid/i.test(r.error.message||'')?'Špatné heslo.':'Přihlášení se nepovedlo. Zkontroluj internet.';$('login-err').hidden=false;return}
     $('login-pass').value='';start()});
-  $('logout').addEventListener('click',async function(){await sb.auth.signOut();showLogin()});
+  $('logout').addEventListener('click',async function(){await sb.auth.signOut();try{localStorage.removeItem(CACHE_KEY)}catch(e){}cfg=null;sales=[];rez=[];odbery=[];days={};showLogin()});
+  $('notif-btn').addEventListener('click',function(){try{Notification.requestPermission().then(function(){renderNotifBtn()})}catch(e){}});
   $('pday-add').addEventListener('click',function(){var v=$('pday-new').value;if(!v)return;if(pdraft==null)pdraft=((cfg&&cfg.pickup_days)||[]).slice();if(pdraft.indexOf(v)<0)pdraft.push(v);$('pday-new').value='';renderPdays()});
   $('pday-save').addEventListener('click',savePdays);
   $('copy-public').addEventListener('click',async function(){try{await navigator.clipboard.writeText(publicUrl());toast('Odkaz zkopírován',true)}catch(e){toast('Kopírování se nepovedlo.',true)}});
   $('public-url').textContent=publicUrl();
   sb.auth.getSession().then(function(r){if(r.data&&r.data.session)start();else showLogin()});
+  }
 })();

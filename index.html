@@ -12,6 +12,9 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://ajbxynzxdyqbfjhpdyot.supabase.co" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: one-column phone till; header with today's take, tabs, big tap tiles */
@@ -199,6 +202,11 @@ details.card summary{cursor:pointer;font-weight:600}
       <div class="list" id="rez-old-list"></div>
     </details>
     <div class="card">
+      <div class="label">Upozornění na nové rezervace</div>
+      <p class="note" id="notif-note"></p>
+      <button class="btn primary" type="button" id="notif-btn" hidden>Zapnout upozornění</button>
+    </div>
+    <div class="card">
       <div class="label">Výdejní dny pro rezervace</div>
       <p class="note">Zákazníci si můžou rezervovat jen na tyto dny. V ostatní dny se prodává normálně bez rezervace.</p>
       <div class="pdays" id="pdays"></div>
@@ -347,8 +355,7 @@ details.card summary{cursor:pointer;font-weight:600}
 </div>
 <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Vrátit</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" async onload="window.__sbReady&&window.__sbReady()"></script>
 </body>
 </html>
