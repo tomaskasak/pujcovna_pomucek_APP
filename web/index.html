@@ -80,6 +80,9 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .btn{appearance:none;border:0;border-radius:14px;padding:16px 20px;font:inherit;font-weight:700;font-size:17px;cursor:pointer;min-height:56px;background:var(--pine);color:#fff;width:100%}
 .btn:disabled{opacity:.45;cursor:default}
 .small{font-size:13.5px;color:var(--muted);margin:0}
+.extra{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer}
+.extra input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:#1A3527}
+.extra:has(input:checked){border-color:var(--pine);background:#EEF4EF}
 .order-note{background:var(--gold-soft);border-radius:14px;padding:12px 14px;font-size:15px}
 .order-note b{color:var(--pine)}
 .err{background:var(--red-soft);color:var(--red);border-radius:12px;padding:12px 14px;font-weight:600}
@@ -124,12 +127,13 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
       </div>
       <div class="thumbs" id="thumbs" hidden></div>
       <p class="small" id="type-note">Smrk krásně voní, jedle déle vydrží a nepíchá.</p>
-      <div class="order-note"><b>Vyšší stromek, nebo extra pěkný a hustý?</b> Rádi vám ho objednáme za příplatek. Domluvte se s námi na telefonu 705 919 580.</div>
+      <div class="order-note"><b>Potřebujete stromek vyšší než 230 cm?</b> Rádi vám ho objednáme. Domluvte se s námi na telefonu 705 919 580.</div>
     </div>
 
     <div class="step" id="step-size" hidden>
       <h2><span class="n">2</span>Jak vysoký?</h2>
       <div class="sizes" id="sizes"></div>
+      <label class="extra" id="extra-box" hidden><input type="checkbox" id="extra"><span><b>Extra pěkný a hustý kus</b> <span id="extra-fee"></span><br><span class="small">Vybereme vám ten nejhezčí, nejhustší stromek z dané výšky.</span></span></label>
     </div>
 
     <div class="step" id="step-day" hidden>
@@ -174,7 +178,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
   /* Fotky: soubory ve složce foto/, první je hlavní. Prázdný seznam = ilustrace. */
   var PHOTOS={smrk:[],jedle:[]};
   var $=function(id){return document.getElementById(id)};
-  var state={type:null,size:null,day:null},offer=null,sb=null,busy=false;
+  var state={type:null,size:null,day:null,extra:false},offer=null,sb=null,busy=false;
   function kc(n){return (Math.round(n)||0).toLocaleString('cs-CZ').replace(/ /g,' ')+' Kč'}
   function el(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var a in attrs){if(a==='text')e.textContent=attrs[a];else if(a==='cls')e.className=attrs[a];else e.setAttribute(a,attrs[a])}(kids||[]).forEach(function(k){if(k!=null)e.appendChild(typeof k==='string'?document.createTextNode(k):k)});return e}
   function parseDay(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
@@ -207,20 +211,21 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
       if(full)b.disabled=true;
       b.addEventListener('click',function(){state.day=k;renderAll();$('step-contact').scrollIntoView({behavior:'smooth',block:'start'})});box.appendChild(b)})}
 
-  function summaryRows(box,code){box.textContent='';var pr=offer.prices[state.type]||{};
-    [['Stromek',TYPES[state.type]],['Výška',(SIZES.find(function(s){return s.k===state.size})||{}).n],['Cena',kc(pr[state.size])],['Vyzvednutí',dayLong(state.day)+', 10–17 h'],['Kde','Areál Castle, Úpská 531, Svoboda nad Úpou']]
-      .forEach(function(r){box.appendChild(el('div',{cls:'row'},[el('span',{text:r[0]}),el('b',{text:r[1]||''})]))})}
+  function fee(){return state.extra&&state.size&&offer&&offer.extra_fee?Number(offer.extra_fee[state.size])||0:0}
+  function summaryRows(box,code){box.textContent='';var pr=offer.prices[state.type]||{};var f=fee();
+    [['Stromek',TYPES[state.type]],['Výška',(SIZES.find(function(s){return s.k===state.size})||{}).n],['Cena',kc(pr[state.size])],f?['Příplatek extra kus','+'+kc(f)]:null,f?['Celkem',kc(pr[state.size]+f)]:null,['Vyzvednutí',dayLong(state.day)+', 10–17 h'],['Kde','Areál Castle, Úpská 531, Svoboda nad Úpou']]
+      .filter(Boolean).forEach(function(r){box.appendChild(el('div',{cls:'row'},[el('span',{text:r[0]}),el('b',{text:r[1]||''})]))})}
 
   function valid(){var ph=$('phone').value.replace(/[^\d+]/g,'');return state.type&&state.size&&state.day&&$('name').value.trim().length>=2&&/^(\+\d{9,15}|\d{9})$/.test(ph)}
   function renderAll(){renderTypes();renderPhotos();renderSizes();
-    $('step-size').hidden=!state.type;$('step-day').hidden=!state.size;$('step-contact').hidden=!state.day;
+    $('step-size').hidden=!state.type;var ef=offer&&offer.extra_fee;$('extra-box').hidden=!(state.size&&ef&&ef[state.size]);if(state.size&&ef)$('extra-fee').textContent='(+'+kc(ef[state.size])+')';$('extra').checked=!!state.extra;$('step-day').hidden=!state.size;$('step-contact').hidden=!state.day;
     document.querySelectorAll('.day').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.day===state.day?'true':'false')});
     if(state.type&&state.size&&state.day)summaryRows($('summary'));$('submit').disabled=!valid()||busy}
 
   var ERR={vyprodano:'Tento druh je bohužel už vyprodaný. Zkuste prosím druhý.',neplatny_den:'Tento den už rezervace nepřijímáme. Vyberte prosím jiný.',den_plny:'Tento den je už plně obsazený. Vyberte prosím jiný.',neplatny_telefon:'Zkontrolujte prosím telefonní číslo.',chybi_jmeno:'Vyplňte prosím jméno.',moc_rezervaci:'Na toto číslo už máte 3 rezervace. Pro víc stromků nám prosím zavolejte.'};
   async function submit(e){e.preventDefault();if(!valid()||busy||!sb)return;if($('web').value){return}
     busy=true;$('submit').disabled=true;$('submit').textContent='Odesílám…';$('err').hidden=true;
-    var r=await sb.rpc('stromky_reserve',{p_type:state.type,p_size:state.size,p_day:state.day,p_name:$('name').value.trim(),p_phone:$('phone').value.trim(),p_note:$('note').value.trim()});
+    var r=await sb.rpc('stromky_reserve',{p_type:state.type,p_size:state.size,p_day:state.day,p_name:$('name').value.trim(),p_phone:$('phone').value.trim(),p_note:$('note').value.trim(),p_extra:!!state.extra});
     busy=false;$('submit').textContent='Rezervovat stromek';
     if(r.error){var key=Object.keys(ERR).find(function(k){return (r.error.message||'').indexOf(k)>=0});$('err').textContent=ERR[key]||'Rezervaci se nepodařilo uložit. Zkuste to prosím znovu, nebo zavolejte na 705 919 580.';$('err').hidden=false;renderAll();loadOffer();return}
     $('done-code').textContent=r.data;summaryRows($('done-summary'));$('form').hidden=true;$('done').hidden=false;window.scrollTo({top:$('done').offsetTop-20,behavior:'smooth'});loadOffer()}
@@ -230,8 +235,9 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 
   document.querySelectorAll('[data-type]').forEach(function(b){b.addEventListener('click',function(){if(!offer)return;state.type=b.dataset.type;renderAll();$('step-size').scrollIntoView({behavior:'smooth',block:'nearest'})})});
   ['name','phone','note'].forEach(function(id){$(id).addEventListener('input',renderAll)});
+  $('extra').addEventListener('change',function(){state.extra=$('extra').checked;renderAll()});
   $('form').addEventListener('submit',submit);
-  $('again').addEventListener('click',function(){state={type:null,size:null,day:null};$('name').value='';$('phone').value='';$('note').value='';$('form').hidden=false;$('done').hidden=true;renderAll();window.scrollTo({top:0,behavior:'smooth'})});
+  $('again').addEventListener('click',function(){state={type:null,size:null,day:null,extra:false};$('name').value='';$('phone').value='';$('note').value='';$('form').hidden=false;$('done').hidden=true;renderAll();window.scrollTo({top:0,behavior:'smooth'})});
 
   renderPhotos();
   if(!window.supabase){$('load-err').hidden=false;return}

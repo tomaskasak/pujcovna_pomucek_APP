@@ -143,6 +143,7 @@
     setIf('buy-smrk',cfg.buy&&cfg.buy.smrk);setIf('buy-jedle',cfg.buy&&cfg.buy.jedle);
     setIf('com-smrk',cfg.commission&&cfg.commission.smrk);setIf('com-jedle',cfg.commission&&cfg.commission.jedle);
     setIf('account',cfg.account||'');accountNote();
+    var ef=cfg.extra_fee||{};setIf('fee-small',ef.s);setIf('fee-big',ef.m);
     var is=cfg.issuer||{};setIf('iss-name',is.name);setIf('iss-address',is.address);setIf('iss-ico',is.ico);}
   function accountNote(){var v=$('account').value.trim();var n=$('account-note');
     if(!v){n.textContent='Zadej číslo účtu, jinak QR platba nepůjde.';n.className='note';return}
@@ -151,12 +152,13 @@
   function renderAll(){renderHeader();renderTiles();renderRecent();renderRez();renderPrehled();renderSklad();renderCenik();}
 
   /* ---------- rezervace ---------- */
+  function rezFee(r){return r.extra&&cfg&&cfg.extra_fee?Number(cfg.extra_fee[r.size])||0:0}
   function rezRow(r){var f=document.createDocumentFragment();var done=r.status==='done',cancelled=r.status==='cancelled';
     f.appendChild(el('div',{cls:'row rez'+(done||cancelled?' void':'')},[
       el('span',{cls:'t code',text:r.code}),
-      el('span',{cls:'what'},[r.name,el('small',{text:tName(r.type)+' · '+sName(r.size)+(r.note?' · „'+r.note+'“':'')})]),
+      el('span',{cls:'what'},[r.name,el('small',{text:tName(r.type)+' · '+sName(r.size)+(r.extra?' · ★ EXTRA pěkný a hustý':'')+(r.note?' · „'+r.note+'“':'')})]),
       el('span',{cls:'chip'+(done?' card':cancelled?' void':''),text:done?'vydáno':cancelled?'zrušeno':'čeká'}),
-      el('span',{cls:'amt',text:kc(price(r.type,r.size)||0)})]));
+      el('span',{cls:'amt',text:kc((price(r.type,r.size)||0)+rezFee(r))})]));
     var btns=[];
     var tel=el('span',{cls:'tel',text:r.phone});btns.push(tel);
     if(r.status==='active'&&r.day<=todayKey()){var v=el('button',{type:'button',cls:'linkbtn ok',text:'Vydat'});v.addEventListener('click',function(){openSheet(r.type,r.size,r)});btns.push(v)}
@@ -164,7 +166,7 @@
     else btns.push(confirmBtn('Smazat','Opravdu smazat?',function(){delRez(r.id)}));
     f.appendChild(el('div',{cls:'row actions'},[el('span'),el('span',{cls:'act-btns'},btns)]));return f}
   function needLine(list){return TYPES.map(function(t){var parts=SIZES.map(function(s){var n=list.filter(function(r){return r.type===t.k&&r.size===s.k}).length;return n?n+'× '+s.n:null}).filter(Boolean);
-    return parts.length?(t.k==='smrk'?'Smrk: ':'Jedle: ')+parts.join(', '):null}).filter(Boolean).join(' · ')}
+    return parts.length?(t.k==='smrk'?'Smrk: ':'Jedle: ')+parts.join(', '):null}).filter(Boolean).join(' · ')+(list.some(function(r){return r.extra})?' · z toho ★ extra: '+list.filter(function(r){return r.extra}).length:'')}
   function renderRez(){renderPdays();var box=$('rez-days');box.textContent='';var td=todayKey();
     var act=rez.filter(function(r){return r.status!=='cancelled'||r.day>=td});
     var upcoming={};act.forEach(function(r){if(r.day>=td){(upcoming[r.day]=upcoming[r.day]||[]).push(r)}});
@@ -203,7 +205,7 @@
   function setOffline(on){$('offline').hidden=!on}
   async function load(){if(!sb)return;
     var res=await Promise.all([
-      sb.from('stromky_config').select('prices,buy,stock,account,commission,issuer,pickup_days,max_per_day').eq('id','main').maybeSingle(),
+      sb.from('stromky_config').select('prices,buy,stock,account,commission,issuer,pickup_days,max_per_day,extra_fee').eq('id','main').maybeSingle(),
       sb.from('stromky_sales').select('*').order('sold_at',{ascending:false}).limit(5000),
       sb.from('stromky_odbery').select('*').order('odber_day',{ascending:false}).order('created_at',{ascending:false}).limit(500),
       sb.from('stromky_days').select('*').limit(200),
@@ -212,12 +214,12 @@
     setOffline(false);cfg=res[0].data;sales=(res[1].data||[]).map(mapSale);
     odbery=(res[2].data||[]).map(function(o){return {id:o.id,day:String(o.odber_day),smrk:Number(o.smrk)||0,jedle:Number(o.jedle)||0,note:o.note||'',void:!!o.is_void}});
     days={};(res[3].data||[]).forEach(function(d){days[String(d.day)]=d});
-    rez=(res[4].data||[]).map(function(r){return {id:r.id,code:r.code,type:r.tree_type,size:r.size,day:String(r.pickup_day),name:r.name,phone:r.phone,note:r.note||'',status:r.status}});
+    rez=(res[4].data||[]).map(function(r){return {id:r.id,code:r.code,type:r.tree_type,size:r.size,day:String(r.pickup_day),name:r.name,phone:r.phone,note:r.note||'',status:r.status,extra:!!r.extra}});
     renderAll();}
   var reloadTimer=null;function scheduleLoad(){clearTimeout(reloadTimer);reloadTimer=setTimeout(load,250)}
 
   /* ---------- prodej ---------- */
-  function openSheet(t,s,res){pending={type:t,size:s,full:price(t,s),res:res||null};$('sheet-title').textContent=(res?'Rezervace '+res.code+' · ':'')+tName(t)+' · '+sName(s);$('sheet-price').value=pending.full;
+  function openSheet(t,s,res){var f=res?rezFee(res):0;pending={type:t,size:s,full:price(t,s)+f,res:res||null};$('sheet-title').textContent=(res?'Rezervace '+res.code+' · ':'')+tName(t)+' · '+sName(s);$('sheet-price').value=pending.full;
     $('sheet-main').hidden=false;$('sheet-qr').hidden=true;$('sheet-cancel').hidden=false;
     $('sheet').hidden=false;$('sheet-back').hidden=false;$('pay-cash').focus();}
   function closeSheet(){pending=null;$('sheet').hidden=true;$('sheet-back').hidden=true;$('qr-img').textContent='';}
@@ -249,7 +251,7 @@
     blur();toast(r.error?'Sklad se neuložil.':'Sklad uložen',true);scheduleLoad()}
   async function savePrices(){if(!sb)return;var pr={};TYPES.forEach(function(t){pr[t.k]={};SIZES.forEach(function(s){var v=parseInt($('pr-'+t.k+'-'+s.k).value,10);if(!isNaN(v))pr[t.k][s.k]=v})});
     var acc=$('account').value.trim();if(acc&&!toIban(acc)){toast('Číslo účtu nevypadá správně.',true);return}
-    var r=await sb.from('stromky_config').update({prices:pr,buy:{smrk:num('buy-smrk'),jedle:num('buy-jedle')},commission:{smrk:num('com-smrk'),jedle:num('com-jedle')},account:acc,issuer:{name:$('iss-name').value.trim().slice(0,80),address:$('iss-address').value.trim().slice(0,160),ico:$('iss-ico').value.replace(/\s+/g,'').slice(0,12)},updated_at:new Date().toISOString()}).eq('id','main');
+    var r=await sb.from('stromky_config').update({prices:pr,buy:{smrk:num('buy-smrk'),jedle:num('buy-jedle')},commission:{smrk:num('com-smrk'),jedle:num('com-jedle')},account:acc,extra_fee:{s:num('fee-small'),m:num('fee-big'),l:num('fee-big'),xl:num('fee-big')},issuer:{name:$('iss-name').value.trim().slice(0,80),address:$('iss-address').value.trim().slice(0,160),ico:$('iss-ico').value.replace(/\s+/g,'').slice(0,12)},updated_at:new Date().toISOString()}).eq('id','main');
     blur();toast(r.error?'Ceník se neuložil.':'Ceník uložen',true);scheduleLoad()}
   async function saveDay(){if(!sb)return;var day=$('day-pick').value||dayKey(new Date());
     var row={day:day,start_cash:num('start-cash'),counted_cash:$('counted-cash').value===''?null:num('counted-cash'),updated_at:new Date().toISOString()};
