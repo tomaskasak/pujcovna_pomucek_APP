@@ -156,7 +156,7 @@
   function rezRow(r){var f=document.createDocumentFragment();var done=r.status==='done',cancelled=r.status==='cancelled';
     f.appendChild(el('div',{cls:'row rez'+(done||cancelled?' void':'')},[
       el('span',{cls:'t code',text:r.code}),
-      el('span',{cls:'what'},[r.name,el('small',{text:tName(r.type)+' · '+sName(r.size)+(r.extra?' · ★ EXTRA pěkný a hustý':'')+(r.note?' · „'+r.note+'“':'')})]),
+      el('span',{cls:'what'},[r.name,el('small',{text:tName(r.type)+' · '+sName(r.size)+(r.extra?' · ★ hustší a hezčí':'')+(r.note?' · „'+r.note+'“':'')})]),
       el('span',{cls:'chip'+(done?' card':cancelled?' void':''),text:done?'vydáno':cancelled?'zrušeno':'čeká'}),
       el('span',{cls:'amt',text:kc((price(r.type,r.size)||0)+rezFee(r))})]));
     var btns=[];
@@ -166,7 +166,7 @@
     else btns.push(confirmBtn('Smazat','Opravdu smazat?',function(){delRez(r.id)}));
     f.appendChild(el('div',{cls:'row actions'},[el('span'),el('span',{cls:'act-btns'},btns)]));return f}
   function needLine(list){return TYPES.map(function(t){var parts=SIZES.map(function(s){var n=list.filter(function(r){return r.type===t.k&&r.size===s.k}).length;return n?n+'× '+s.n:null}).filter(Boolean);
-    return parts.length?(t.k==='smrk'?'Smrk: ':'Jedle: ')+parts.join(', '):null}).filter(Boolean).join(' · ')+(list.some(function(r){return r.extra})?' · z toho ★ extra: '+list.filter(function(r){return r.extra}).length:'')}
+    return parts.length?(t.k==='smrk'?'Smrk: ':'Jedle: ')+parts.join(', '):null}).filter(Boolean).join(' · ')+(list.some(function(r){return r.extra})?' · z toho ★ hustší a hezčí: '+list.filter(function(r){return r.extra}).length:'')}
   function renderRez(){renderPdays();var box=$('rez-days');box.textContent='';var td=todayKey();
     var act=rez.filter(function(r){return r.status!=='cancelled'||r.day>=td});
     var upcoming={};act.forEach(function(r){if(r.day>=td){(upcoming[r.day]=upcoming[r.day]||[]).push(r)}});

@@ -133,7 +133,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
     <div class="step" id="step-size" hidden>
       <h2><span class="n">2</span>Jak vysoký?</h2>
       <div class="sizes" id="sizes"></div>
-      <label class="extra" id="extra-box" hidden><input type="checkbox" id="extra"><span><b>Extra pěkný a hustý kus</b> <span id="extra-fee"></span><br><span class="small">Vybereme vám ten nejhezčí, nejhustší stromek z dané výšky.</span></span></label>
+      <label class="extra" id="extra-box" hidden><input type="checkbox" id="extra"><span><b>Hustší a hezčí kus</b> <span id="extra-fee"></span><br><span class="small">Vybereme vám hustší a hezčí stromek z dané výšky.</span></span></label>
     </div>
 
     <div class="step" id="step-day" hidden>
@@ -213,7 +213,7 @@ footer{max-width:620px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font
 
   function fee(){return state.extra&&state.size&&offer&&offer.extra_fee?Number(offer.extra_fee[state.size])||0:0}
   function summaryRows(box,code){box.textContent='';var pr=offer.prices[state.type]||{};var f=fee();
-    [['Stromek',TYPES[state.type]],['Výška',(SIZES.find(function(s){return s.k===state.size})||{}).n],['Cena',kc(pr[state.size])],f?['Příplatek extra kus','+'+kc(f)]:null,f?['Celkem',kc(pr[state.size]+f)]:null,['Vyzvednutí',dayLong(state.day)+', 10–17 h'],['Kde','Areál Castle, Úpská 531, Svoboda nad Úpou']]
+    [['Stromek',TYPES[state.type]],['Výška',(SIZES.find(function(s){return s.k===state.size})||{}).n],['Cena',kc(pr[state.size])],f?['Příplatek hustší a hezčí','+'+kc(f)]:null,f?['Celkem',kc(pr[state.size]+f)]:null,['Vyzvednutí',dayLong(state.day)+', 10–17 h'],['Kde','Areál Castle, Úpská 531, Svoboda nad Úpou']]
       .filter(Boolean).forEach(function(r){box.appendChild(el('div',{cls:'row'},[el('span',{text:r[0]}),el('b',{text:r[1]||''})]))})}
 
   function valid(){var ph=$('phone').value.replace(/[^\d+]/g,'');return state.type&&state.size&&state.day&&$('name').value.trim().length>=2&&/^(\+\d{9,15}|\d{9})$/.test(ph)}
