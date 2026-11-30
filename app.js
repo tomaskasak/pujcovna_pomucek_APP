@@ -198,14 +198,24 @@
   async function savePdays(){if(!sb)return;var mx=Math.min(500,Math.max(1,num('max-day')||15));var days=(pdraft!=null?pdraft:((cfg&&cfg.pickup_days)||[])).slice().sort();
     var r=await sb.from('stromky_config').update({pickup_days:days,max_per_day:mx,updated_at:new Date().toISOString()}).eq('id','main');
     blur();if(r.error){toast('Výdejní dny se neuložily.',true);return}pdraft=null;toast('Výdejní dny uloženy',true);scheduleLoad()}
-  function notifyRez(r){var title='Nová rezervace '+r.code;var body=tName(r.type)+' · '+sName(r.size)+(r.extra?' · ★ hustší a hezčí':'')+'\n'+dayLabel(r.day)+' · '+r.name;
-    toast(title+': '+tName(r.type).split(' ')[0]+' '+sName(r.size)+', '+dayLabel(r.day),true);
-    try{if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker){navigator.serviceWorker.ready.then(function(reg){reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'rez-'+r.id,vibrate:[200,100,200]})})}}catch(e){}}
-  function renderNotifBtn(){var b=$('notif-btn'),n=$('notif-note');if(!b)return;
-    if(!('Notification' in window)){b.hidden=true;n.textContent='Tento prohlížeč upozornění neumí.';return}
-    if(Notification.permission==='granted'){b.hidden=true;n.textContent='Upozornění jsou v tomto telefonu zapnutá. Chodí, když je pokladna otevřená nebo spuštěná na pozadí.'}
-    else if(Notification.permission==='denied'){b.hidden=true;n.textContent='Upozornění jsou v prohlížeči zakázaná. Povol je v nastavení webu.'}
-    else{b.hidden=false;n.textContent='Zapni si upozornění, ať víš o každé nové rezervaci.'}}
+  var VAPID='BFz_nBsnJBlFbkEo1sO3VhXo4QacFjSDK2XrD_5WdUVHy6FYimxDfpltgr6NkXH_48vlyZ9H8szCJqoVVC2NEI8';
+  function notifyRez(r){toast('Nová rezervace '+r.code+': '+tName(r.type).split(' ')[0]+' '+sName(r.size)+', '+dayLabel(r.day),true)}
+  function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+  function b64key(s){var p='='.repeat((4-s.length%4)%4);var raw=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,function(c){return c.charCodeAt(0)})}
+  async function pushState(){if(!pushSupported())return 'no';if(Notification.permission==='denied')return 'denied';
+    try{var reg=await navigator.serviceWorker.ready;var s=await reg.pushManager.getSubscription();return s&&Notification.permission==='granted'?'on':'off'}catch(e){return 'off'}}
+  async function renderNotifBtn(){var b=$('notif-btn'),off=$('notif-off'),n=$('notif-note');if(!b)return;var st=await pushState();
+    b.hidden=st!=='off';off.hidden=st!=='on';
+    n.textContent=st==='on'?'Upozornění jsou v tomto telefonu zapnutá. Přijdou i když je pokladna zavřená.':st==='denied'?'Upozornění jsou v prohlížeči zakázaná. Povol je v nastavení webu (ikona zámku vedle adresy) a pak se sem vrať.':st==='no'?'Tento prohlížeč upozornění neumí. Otevři pokladnu v Chromu.':'Zapni si upozornění, ať ti každá nová rezervace přijde do telefonu, i když je pokladna zavřená.'}
+  async function enablePush(){var b=$('notif-btn');b.disabled=true;try{
+      var perm=await Notification.requestPermission();if(perm!=='granted'){toast('Upozornění nebyla povolena.',true);return}
+      var reg=await navigator.serviceWorker.ready;var s=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(VAPID)}));
+      var j=s.toJSON();await sb.from('stromky_push').delete().eq('endpoint',j.endpoint);
+      var r=await sb.from('stromky_push').insert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+      toast(r.error?'Upozornění se nepodařilo zapnout.':'Upozornění zapnuta',true)}
+    catch(e){toast('Upozornění se nepodařilo zapnout.',true)}finally{b.disabled=false;renderNotifBtn()}}
+  async function disablePush(){try{var reg=await navigator.serviceWorker.ready;var s=await reg.pushManager.getSubscription();
+      if(s){await sb.from('stromky_push').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}toast('Upozornění vypnuta',true)}catch(e){}renderNotifBtn()}
   function publicUrl(){return 'https://vanocni-stromky-svoboda.onrender.com/'}
 
   /* ---------- data ---------- */
@@ -368,7 +378,7 @@
     if(r.error){$('login-err').textContent=/invalid/i.test(r.error.message||'')?'Špatné heslo.':'Přihlášení se nepovedlo. Zkontroluj internet.';$('login-err').hidden=false;return}
     $('login-pass').value='';start()});
   $('logout').addEventListener('click',async function(){await sb.auth.signOut();try{localStorage.removeItem(CACHE_KEY)}catch(e){}cfg=null;sales=[];rez=[];odbery=[];days={};showLogin()});
-  $('notif-btn').addEventListener('click',function(){try{Notification.requestPermission().then(function(){renderNotifBtn()})}catch(e){}});
+  $('notif-btn').addEventListener('click',enablePush);$('notif-off').addEventListener('click',disablePush);
   $('pday-add').addEventListener('click',function(){var v=$('pday-new').value;if(!v)return;if(pdraft==null)pdraft=((cfg&&cfg.pickup_days)||[]).slice();if(pdraft.indexOf(v)<0)pdraft.push(v);$('pday-new').value='';renderPdays()});
   $('pday-save').addEventListener('click',savePdays);
   $('copy-public').addEventListener('click',async function(){try{await navigator.clipboard.writeText(publicUrl());toast('Odkaz zkopírován',true)}catch(e){toast('Kopírování se nepovedlo.',true)}});

@@ -1,5 +1,5 @@
 // Pokladna: rychlé načítání z mezipaměti. Data z databáze se nikdy neukládají.
-const CACHE = 'pokladna-v1';
+const CACHE = 'pokladna-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'];
 self.addEventListener('install', e => {
@@ -33,5 +33,14 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => {
     for (const w of ws) { if ('focus' in w) { w.navigate && w.navigate('./#rezervace'); return w.focus(); } }
     return self.clients.openWindow('./#rezervace');
+  }));
+});
+
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Nová rezervace', {
+    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag, vibrate: [200, 100, 200],
+    data: { url: d.url || './#rezervace' },
   }));
 });
