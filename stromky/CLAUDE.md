@@ -13,12 +13,12 @@ Uživatel (Tomáš) není programátor a pracuje hlavně z mobilu (Honor Magic9,
 
 | Co | Kde |
 |---|---|
-| Pokladna | https://stromky-pokladna.onrender.com (Render static site `stromky-pokladna`, kořen repa) |
-| Veřejná rezervace | https://vanocni-stromky-svoboda.onrender.com (Render static site `vanocni-stromky-svoboda`, publish dir `web/`) |
+| Pokladna | https://stromky-pokladna.onrender.com (Render static site `stromky-pokladna`, publish dir `stromky/`) |
+| Veřejná rezervace | https://vanocni-stromky-svoboda.onrender.com (Render static site `vanocni-stromky-svoboda`, publish dir `stromky/web/`) |
 | Stará adresa rezervace | `stromky-pokladna.onrender.com/rezervace.html` → přesměruje na novou (je v rozeslaných odkazech, nemazat) |
 | Doklad k tisku | `stromky-pokladna.onrender.com/doklad.html?id=<uuid prodeje>` |
 | Databáze | Supabase projekt `ajbxynzxdyqbfjhpdyot` (org „pujcovna“, eu-west-2) – **sdílený s aplikací půjčovny REHARENT**; všechny tabulky a funkce pokladny mají předponu `stromky_`. Tabulek půjčovny (`clients`, `items`, `sales`…) se nedotýkat. |
-| Repo | `tomaskasak/stromky-pokladna`, větev `main` |
+| Repo | `tomaskasak/pujcovna_pomucek_APP`, složka `stromky/` (dříve samostatné repo `tomaskasak/stromky-pokladna`) |
 | Render workspace | `tea-da8av23tqb8s739lt2kg` (účet vytvarimeaplikace@gmail.com) |
 
 **Nasazení:** push do `main`. Obě služby na Renderu jsou napojené přes veřejnou URL repa, takže **automatický deploy po pushi nemusí proběhnout** – po pushi spustit deploy ručně (Render MCP `trigger_deploy` pro `srv-dc3f4pnavr4c73f7ddk0` = pokladna a `srv-dc68pn2jnfac73e1o9r0` = rezervace) a zkontrolovat stav `live`.

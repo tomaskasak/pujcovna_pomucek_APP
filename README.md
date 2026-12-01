@@ -312,3 +312,7 @@ INSERT INTO users (username, password_hash) VALUES ('jmeno', '$2a$10$...');
 Zatím existuje jen jedna úroveň přístupu (kdokoli přihlášený vidí a upravuje
 vše). Pokud budeš v budoucnu potřebovat rozlišit role (např. jen čtení pro
 brigádníky), řekni si a doplníme to.
+
+## Pokladna stromky (složka `stromky/`)
+
+V repu je i samostatná aplikace **Pokladna a rezervace vánočních stromků** (statické HTML + JS, data v Supabase s předponou `stromky_`). S půjčovnou nesdílí kód ani backend. Popis je ve `stromky/CLAUDE.md` a `stromky/README.md`.
