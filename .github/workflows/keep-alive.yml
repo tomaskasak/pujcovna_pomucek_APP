@@ -6,7 +6,7 @@ name: Keep app and database awake
 #    čtvrtek ještě jednou "jen tak" pro bezpečnou rezervu pod tím limitem.
 # 2) Bezplatný Render appku po ~15 minutách bez návštěvy uspí. Přes den ji
 #    vzhůru drží sama appka (backend/src/server.js se každých 10 min zavolá).
-#    Tahle úloha je jen záloha, hlavně na ranní probuzení — GitHub častě
+#    Tahle úloha je jen záloha, hlavně na ranní probuzení — GitHub často
 #    naplánované úlohy výrazně zpožďuje, takže se na ni samotnou spoléhat nedá.
 #    GitHub plánuje jen v UTC a nezná letní čas — pražský čas si úloha hlídá sama.
 # Volá se přes vlastní doménu, aby úloha fungovala i po přesunu serveru.
