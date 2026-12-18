@@ -152,3 +152,16 @@ ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE services ENABLE ROW LEVEL SECURITY;
 ALTER TABLE item_photos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
+
+-- Podepsané předávací protokoly. html = přesná podoba protokolu v okamžiku
+-- podpisu (vyplněná políčka, podpisy jako obrázky, tehdejší ceník), aby se
+-- uložený protokol pozdějšími změnami v appce nezměnil.
+CREATE TABLE IF NOT EXISTS protocols (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id UUID REFERENCES clients(id) ON DELETE SET NULL,
+  reservation_ids UUID[] NOT NULL,
+  html TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_protocols_reservations ON protocols USING GIN (reservation_ids);
+ALTER TABLE protocols ENABLE ROW LEVEL SECURITY;
