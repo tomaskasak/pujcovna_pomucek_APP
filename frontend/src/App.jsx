@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { Users, PackageSearch, CalendarClock, Wallet, Plus, X, Check, AlertTriangle, Search, Trash2, Globe, LogOut, Pencil, RotateCcw, ExternalLink, Copy, MessageSquare, Camera, Archive, History, ShoppingBag } from "lucide-react";
+import { Users, PackageSearch, CalendarClock, Wallet, Plus, X, Check, AlertTriangle, Search, Trash2, Globe, LogOut, Pencil, RotateCcw, ExternalLink, Copy, MessageSquare, Camera, Archive, History, ShoppingBag, FileText } from "lucide-react";
+import { openProtocol } from "./protocol.js";
 import { api, onUnauthorized } from "./api.js";
 
 const STATUS = {
@@ -1276,6 +1277,28 @@ export default function App() {
                                   title="Zaznamenat platbu k této výpůjčce"
                                 >
                                   <Wallet size={14} /> Platba
+                                </button>
+                              )}
+                              {r.status !== "rejected" && (
+                                <button
+                                  className="link-btn"
+                                  title="Předávací protokol k tisku / do PDF"
+                                  onClick={() => {
+                                    // pomůcky stejného klienta předané týž den (z košíku) patří do jednoho protokolu
+                                    const group = data.reservations.filter(
+                                      (x) => x.clientId === r.clientId && x.startDate === r.startDate && x.status !== "rejected"
+                                    );
+                                    const ok = openProtocol({
+                                      reservations: group,
+                                      client: clientById(r.clientId),
+                                      items: data.items,
+                                      payments: data.payments,
+                                      services: data.services,
+                                    });
+                                    if (!ok) showToast("Prohlížeč zablokoval nové okno — povol vyskakovací okna pro appku");
+                                  }}
+                                >
+                                  <FileText size={14} /> Protokol
                                 </button>
                               )}
                               {(r.status === "active" || r.status === "pending") && (
