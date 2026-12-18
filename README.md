@@ -258,7 +258,7 @@ databázi pravidelně "probouzí", takže se to nikdy nestane.
 Zařizuje to naplánovaná úloha na GitHubu (`.github/workflows/keep-alive.yml`),
 běží zdarma a nezávisle na appce i na tobě. Aby fungovala, potřebuje:
 
-1. V **Render → služba `pujcovna-backend` → Environment** nastavit proměnnou
+1. V **Render → služba `pujcovna-backend-frankfurt` → Environment** nastavit proměnnou
    `CRON_SECRET` na libovolný dlouhý náhodný řetězec (tajný token).
 2. Ve **stejném GitHub repozitáři** (`github.com/tomaskasak/pujcovna_pomucek_APP`)
    jít do **Settings → Secrets and variables → Actions → New repository
@@ -271,6 +271,12 @@ Bez tohohle nastavení appka funguje úplně normálně, jen bez týdenního
 mailu a bez automatického probouzení — po týdnu nečinnosti by pak bylo
 potřeba databázi ručně obnovit v Supabase dashboardu (**Restore project**,
 data se tím neztratí).
+
+Proti uspávání na bezplatném Renderu (po ~15 min bez návštěvy) se appka
+přes den (6–22 h pražského času) každých 10 minut sama zavolá přes svou
+veřejnou adresu (`backend/src/server.js`). Naplánované úlohy na GitHubu se
+spouštějí s velkým zpožděním, takže na to samotné nestačí. V noci appka
+usne a ráno první načtení trvá zhruba půl minuty.
 
 Průběh té naplánované úlohy jde kdykoli zkontrolovat na GitHubu v záložce
 **Actions**, a jde ji tam i ručně spustit tlačítkem "Run workflow" (pro
