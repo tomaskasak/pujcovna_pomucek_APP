@@ -86,15 +86,19 @@ export function openProtocol({ reservations, client, items, payments, services }
   table{width:100%;border-collapse:collapse;font-size:11.5px} th{background:#233a63;color:#fff;text-align:left;padding:5px 8px}
   td{padding:3px 8px;border-bottom:1px solid #e3e8f2} .num{text-align:right;white-space:nowrap}
   p{margin:4px 0;line-height:1.4} ul{margin:4px 0;padding-left:20px}
-  .sign{display:flex;gap:30px;margin-top:22px} .sign div{flex:1;border-top:1px solid #8a93a8;padding-top:4px;margin-top:40px}
+  .sign{display:flex;gap:30px;margin-top:14px} .pad{flex:1;min-width:0}
+  .pad canvas{display:block;width:100%;height:130px;background:#f6f8fc;border:1px dashed #b9c0cf;border-bottom:1px solid #8a93a8;border-radius:6px 6px 0 0;touch-action:none;cursor:crosshair}
+  .pad .cap{display:flex;justify-content:space-between;align-items:center;padding-top:4px}
+  .pad button{font:inherit;font-size:12px;border:1px solid #b9c0cf;background:#fff;border-radius:6px;padding:3px 10px;color:#566079}
   .toolbar{position:sticky;top:0;background:#233a63;padding:10px;text-align:center;z-index:5}
   .toolbar .hint{color:#dfe5f1;font-size:12px;margin-top:6px}
   @media (max-width:640px){.page{padding:14px 12px;margin:0}.row{flex-wrap:wrap}.lab{min-width:0;width:100%}
-    .grid{grid-template-columns:1fr 1fr}.head h1{font-size:18px}.sign{flex-direction:column;gap:0}}
+    .grid{grid-template-columns:1fr 1fr}.head h1{font-size:18px}.sign{flex-direction:column;gap:18px}}
   .toolbar button{font-size:15px;padding:9px 18px;border-radius:8px;border:0;background:#fff3cc;color:#233a63;font-weight:700;cursor:pointer}
   .break{break-before:page}
   @media print{body{background:#fff}.page{margin:0;max-width:none;padding:0}.toolbar{display:none}
-    .in{background:none!important;outline:none}.in::placeholder{color:transparent}textarea.in{resize:none}
+    .in{background:none!important;outline:none}
+    .pad canvas{background:none;border:0;border-bottom:1px solid #8a93a8}.pad button{display:none}.in::placeholder{color:transparent}textarea.in{resize:none}
     .head,h2,th,.price,.grid{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:14mm}}
 </style></head><body>
 <div class="toolbar"><button onclick="window.print()">Vytisknout / uložit jako PDF</button>
@@ -145,7 +149,10 @@ export function openProtocol({ reservations, client, items, payments, services }
   <h2>Potvrzení</h2>
   <p>Podpisem tohoto dokumentu nájemce potvrzuje převzetí výše uvedené pomůcky, seznámení s jejím používáním a souhlas s podmínkami pronájmu uvedenými v tomto dokumentu. Tento dokument zároveň slouží jako potvrzení o předání pomůcky a jako dohoda o jejím pronájmu.</p>
   <div class="opts" style="margin-top:12px">V ${line("", "místo")} dne ${line("", "datum")}</div>
-  <div class="sign"><div>Podpis pronajímatele</div><div>Podpis nájemce</div></div>
+  <div class="sign">
+    <div class="pad"><canvas></canvas><div class="cap"><span>Podpis pronajímatele</span><button type="button">Smazat</button></div></div>
+    <div class="pad"><canvas></canvas><div class="cap"><span>Podpis nájemce</span><button type="button">Smazat</button></div></div>
+  </div>
 
   <h2>Ceník půjčovného</h2>
   <table><tr><th>Pomůcka</th><th class="num">/ den</th><th class="num">/ měsíc</th></tr>${pricelist}</table>
@@ -160,7 +167,27 @@ export function openProtocol({ reservations, client, items, payments, services }
     <li>Při poškození nebo znečištění může být účtován poplatek</li>
     <li>Dezinfekce je v ceně půjčovného</li>
   </ul>
-</div></body></html>`;
+</div>
+<script>
+// podpis prstem / myší: kreslení do plátna, které se vytiskne i uloží do PDF
+document.querySelectorAll(".pad").forEach(function (pad) {
+  var c = pad.querySelector("canvas"), ctx = c.getContext("2d"), drawing = false, last = null;
+  function size() {
+    var r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1, old = null;
+    if (c.width) { old = document.createElement("canvas"); old.width = c.width; old.height = c.height; old.getContext("2d").drawImage(c, 0, 0); }
+    c.width = Math.round(r.width * d); c.height = Math.round(r.height * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#13213d";
+    if (old) ctx.drawImage(old, 0, 0, r.width, r.height);
+  }
+  function pos(e) { var r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  c.addEventListener("pointerdown", function (e) { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.arc(last.x, last.y, 1, 0, 7); ctx.fill(); e.preventDefault(); });
+  c.addEventListener("pointermove", function (e) { if (!drawing) return; var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; e.preventDefault(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { c.addEventListener(t, function () { drawing = false; }); });
+  pad.querySelector("button").addEventListener("click", function () { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.restore(); });
+  size(); window.addEventListener("resize", size);
+});
+</script>
+</body></html>`;
 
   const w = window.open("", "_blank");
   if (!w) return false;
