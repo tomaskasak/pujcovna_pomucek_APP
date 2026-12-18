@@ -3109,7 +3109,11 @@ export function Style() {
       .link-btn { display:inline-flex; align-items:center; gap:4px; background:none; border:none; color:#2F5D3F; font-size:12.5px; font-weight:500; cursor:pointer; text-decoration:underline; padding:0; }
       .link-btn:disabled { color:#B4BEBB; cursor:not-allowed; text-decoration:none; }
       .link-btn-danger { color:#B5482F; }
-      .link-btn-ok { color:#3F8D5E; font-weight:600; }
+      .link-btn.link-btn-ok {
+        color:#2E6E47; font-weight:700; text-decoration:none; background:#EAF4EE;
+        border:1.5px solid #3F8D5E; border-radius:8px; padding:4px 10px;
+      }
+      .link-btn.link-btn-ok:hover { background:#D6EBDD; }
       .row-actions { display:flex; align-items:center; gap:10px; white-space:nowrap; }
       .card-click { cursor:pointer; border-radius:8px; }
       .card-click:hover .card-title { text-decoration:underline; text-decoration-color:#C9BE9C; }
