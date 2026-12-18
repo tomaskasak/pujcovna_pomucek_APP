@@ -66,6 +66,8 @@ export const api = {
   updatePayment: (id, patch) => request(`/payments/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
   deletePayment: (id) => request(`/payments/${id}`, { method: "DELETE" }),
 
+  getProtocols: () => request("/protocols"),
+
   createSale: (data) => request("/sales", { method: "POST", body: JSON.stringify(data) }),
   updateSale: (id, patch) => request(`/sales/${id}`, { method: "PUT", body: JSON.stringify(patch) }),
   deleteSale: (id) => request(`/sales/${id}`, { method: "DELETE" }),

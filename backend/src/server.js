@@ -21,6 +21,7 @@ import itemsRouter from "./routes/items.js";
 import reservationsRouter from "./routes/reservations.js";
 import paymentsRouter from "./routes/payments.js";
 import salesRouter from "./routes/sales.js";
+import protocolsRouter from "./routes/protocols.js";
 import cronRouter from "./routes/cron.js";
 
 dotenv.config();
@@ -51,6 +52,7 @@ app.use("/api/items", itemsRouter);
 app.use("/api/reservations", reservationsRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/sales", salesRouter);
+app.use("/api/protocols", protocolsRouter);
 
 // V produkci (po `npm run build` ve frontendu) servírujeme hotový build ze stejného originu.
 const frontendDist = path.join(__dirname, "../../frontend/dist");

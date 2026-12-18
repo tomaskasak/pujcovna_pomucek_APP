@@ -63,6 +63,15 @@ export function mapSale(row) {
   };
 }
 
+export function mapProtocol(row) {
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    reservationIds: row.reservation_ids || [],
+    createdAt: row.created_at,
+  };
+}
+
 export function mapPayment(row) {
   return {
     id: row.id,

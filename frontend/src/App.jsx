@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Users, PackageSearch, CalendarClock, Wallet, Plus, X, Check, AlertTriangle, Search, Trash2, Globe, LogOut, Pencil, RotateCcw, ExternalLink, Copy, MessageSquare, Camera, Archive, History, ShoppingBag, FileText } from "lucide-react";
-import { openProtocol } from "./protocol.js";
+import { openProtocol, openSavedProtocol } from "./protocol.js";
 import { api, onUnauthorized } from "./api.js";
 
 const STATUS = {
@@ -108,7 +108,7 @@ function resizeImageFile(file, maxDim = 1200, quality = 0.82) {
   });
 }
 
-const emptyData = () => ({ clients: [], items: [], reservations: [], payments: [], services: [], sales: [] });
+const emptyData = () => ({ clients: [], items: [], reservations: [], payments: [], services: [], sales: [], protocols: [] });
 
 // Adresa veřejné stránky (bez přihlášení) ke sdílení s klienty, např. do SMS.
 const PUBLIC_URL = "https://pujcovna.reharentkrkonose.cz/verejny-prehled";
@@ -210,6 +210,33 @@ export default function App() {
     if (authState === "authed") loadState();
   }, [authState, loadState]);
 
+  // protokol se ukládá v samostatném okně: to appce dá vědět zprávou, a když
+  // to nejde (appka spuštěná z ikony otevře protokol v Chromu zvlášť), seznam
+  // se znovu načte po návratu do appky
+  useEffect(() => {
+    if (authState !== "authed") return;
+    const onMessage = (e) => {
+      if (e.origin !== window.location.origin || !e.data) return;
+      if (e.data.type === "protocol-saved" && e.data.protocol?.id) {
+        setData((d) => ({ ...d, protocols: [...d.protocols.filter((p) => p.id !== e.data.protocol.id), e.data.protocol] }));
+      } else if (e.data.type === "protocol-deleted") {
+        setData((d) => ({ ...d, protocols: d.protocols.filter((p) => p.id !== e.data.id) }));
+      }
+    };
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        api.getProtocols().then((protocols) => setData((d) => ({ ...d, protocols }))).catch(() => {});
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [authState]);
+
   const handleLogout = async () => {
     try {
       await api.logout();
@@ -259,6 +286,8 @@ export default function App() {
   }, [data.items, data.reservations, data.sales]);
 
   const clientById = (id) => data.clients.find((c) => c.id === id);
+  const savedProtocolOf = (reservationId) =>
+    [...data.protocols].reverse().find((p) => p.reservationIds.includes(reservationId));
   const itemById = (id) => itemsWithStatus.find((i) => i.id === id);
 
   // kolik už bylo na kterou výpůjčku zaplaceno (součet plateb s touto vazbou)
@@ -1279,10 +1308,22 @@ export default function App() {
                                   <Wallet size={14} /> Platba
                                 </button>
                               )}
-                              {r.status !== "rejected" && (
+                              {r.status !== "rejected" && savedProtocolOf(r.id) && (
+                                <button
+                                  className="link-btn link-btn-ok"
+                                  title={`Podepsaný protokol uložený ${fmtDate(savedProtocolOf(r.id).createdAt.slice(0, 10))}`}
+                                  onClick={() => {
+                                    if (!openSavedProtocol(savedProtocolOf(r.id).id))
+                                      showToast("Prohlížeč zablokoval nové okno — povol vyskakovací okna pro appku");
+                                  }}
+                                >
+                                  <FileText size={14} /> Protokol ✓
+                                </button>
+                              )}
+                              {r.status !== "rejected" && !savedProtocolOf(r.id) && (
                                 <button
                                   className="link-btn"
-                                  title="Předávací protokol k tisku / do PDF"
+                                  title="Předávací protokol k vyplnění, podpisu a tisku"
                                   onClick={() => {
                                     // pomůcky stejného klienta předané týž den (z košíku) patří do jednoho protokolu
                                     const group = data.reservations.filter(
@@ -1294,6 +1335,11 @@ export default function App() {
                                       items: data.items,
                                       payments: data.payments,
                                       services: data.services,
+                                      saveTo: {
+                                        origin: window.location.origin,
+                                        clientId: r.clientId,
+                                        reservationIds: group.map((x) => x.id),
+                                      },
                                     });
                                     if (!ok) showToast("Prohlížeč zablokoval nové okno — povol vyskakovací okna pro appku");
                                   }}
@@ -3063,6 +3109,7 @@ export function Style() {
       .link-btn { display:inline-flex; align-items:center; gap:4px; background:none; border:none; color:#2F5D3F; font-size:12.5px; font-weight:500; cursor:pointer; text-decoration:underline; padding:0; }
       .link-btn:disabled { color:#B4BEBB; cursor:not-allowed; text-decoration:none; }
       .link-btn-danger { color:#B5482F; }
+      .link-btn-ok { color:#3F8D5E; font-weight:600; }
       .row-actions { display:flex; align-items:center; gap:10px; white-space:nowrap; }
       .card-click { cursor:pointer; border-radius:8px; }
       .card-click:hover .card-title { text-decoration:underline; text-decoration-color:#C9BE9C; }
