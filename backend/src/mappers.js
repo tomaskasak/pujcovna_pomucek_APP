@@ -69,6 +69,7 @@ export function mapProtocol(row) {
     clientId: row.client_id,
     reservationIds: row.reservation_ids || [],
     createdAt: row.created_at,
+    updatedAt: row.updated_at || row.created_at,
   };
 }
 

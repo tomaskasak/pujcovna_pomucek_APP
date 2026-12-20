@@ -11,6 +11,7 @@ const PROTOCOL_CSS = `  *{box-sizing:border-box} body{font-family:Carlito,Calibr
   textarea.in{resize:vertical;font-weight:600}
   .cb{display:inline-flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer;white-space:nowrap}
   .cb input{width:20px;height:20px;accent-color:#233a63;margin:0}
+  .in.date{max-width:190px;font-variant-numeric:tabular-nums}
   .opts{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;margin:6px 0} .opts .in{max-width:220px}
   .row.col{flex-direction:column;align-items:stretch;gap:3px}
   .prow{display:flex;gap:10px;align-items:center;margin:4px 0} .prow .in{background:#fffdf3}
@@ -32,6 +33,7 @@ const PROTOCOL_CSS = `  *{box-sizing:border-box} body{font-family:Carlito,Calibr
   .toolbar button{font-size:15px;padding:9px 18px;border-radius:8px;border:0;background:#fff3cc;color:#233a63;font-weight:700;cursor:pointer}
   .break{break-before:page}
   @media print{body{background:#fff}.page{margin:0;max-width:none;padding:0}.toolbar{display:none}
+    .in.date::-webkit-calendar-picker-indicator{display:none}.in.date:invalid{color:transparent}
     .in{background:none!important;outline:none}
     .pad canvas{background:none;border:0;border-bottom:1px solid #8a93a8}.pad button{display:none}.in::placeholder{color:transparent}textarea.in{resize:none}
     .head,h2,th,.price,.grid{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:14mm}}
@@ -43,7 +45,7 @@ const PROTOCOL_CSS = `  *{box-sizing:border-box} body{font-family:Carlito,Calibr
   .toolbar .danger{background:#f6d5cc;color:#7a1f0c;margin-left:8px}
 `;
 
-import { calcRentalPrice, czk, fmtDate, effectiveRate } from "./App.jsx";
+import { calcRentalPrice, czk, effectiveRate, todayISO } from "./App.jsx";
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -51,6 +53,8 @@ const esc = (v) =>
 const cb = (on, label) => `<label class="cb"><input type="checkbox"${on ? " checked" : ""}><span>${label}</span></label>`;
 const line = (v, ph = "") => `<input class="in" value="${esc(v)}" placeholder="${esc(ph)}">`;
 const area = (v = "") => `<textarea class="in" rows="2">${esc(v)}</textarea>`;
+// rozbalovací kalendář (required kvůli tisku: prázdné datum se pak nevytiskne jako maska)
+const dateIn = (iso = "") => `<input class="in date" type="date" required value="${esc(iso || "")}">`;
 
 // zaškrtávací políčka z papírového protokolu ↔ názvy pomůcek v appce
 const KINDS = [
@@ -104,14 +108,7 @@ export function openProtocol({ reservations, client, items, payments, services, 
     .join("");
   const serviceRows = services.map((s) => `<li>${esc(s.name)}: ${esc(s.priceText)}</li>`).join("");
 
-  const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Předávací protokol – ${esc(client?.name || "")}</title>
-<style>
-${PROTOCOL_CSS}</style></head><body>
-<div class="toolbar"><button id="save">Uložit podepsaný do appky</button> <button onclick="window.print()">Vytisknout / PDF</button>
-<div class="hint" id="hint">Doplň a zaškrtni políčka, oba se podepište a klepni na Uložit. Uložený protokol už nejde upravit.</div></div>
-<div class="page">
+  const pageHtml = `<div class="page">
   <div class="head"><h1>REHARENT KRKONOŠE</h1><div>PŘEDÁVACÍ PROTOKOL A PODMÍNKY PRONÁJMU REHABILITAČNÍ POMŮCKY</div></div>
 
   <h2>Pronajímatel</h2>
@@ -119,7 +116,7 @@ ${PROTOCOL_CSS}</style></head><body>
 
   <h2>Nájemce</h2>
   <div class="row"><span class="lab">Jméno a příjmení:</span>${line(client?.name)}</div>
-  <div class="row"><span class="lab">Datum narození:</span>${line("", "dd. mm. rrrr")}</div>
+  <div class="row"><span class="lab">Datum narození:</span>${dateIn()}</div>
   <div class="row"><span class="lab">Telefon:</span>${line(client?.phone)}</div>
   <div class="row"><span class="lab">Adresa:</span>${line(client?.address)}</div>
 
@@ -129,10 +126,10 @@ ${PROTOCOL_CSS}</style></head><body>
   <div class="row col"><span class="lab">Poznámka / specifikace pomůcky:</span>${area(spec)}</div>
 
   <h2>Doba a cena pronájmu</h2>
-  <div class="row"><span class="lab">Datum předání:</span>${line(fmtDate(first.startDate))}</div>
+  <div class="row"><span class="lab">Datum předání:</span>${dateIn(first.startDate)}</div>
   <div class="row"><span class="lab">Doba nájmu:</span>
   </div>
-  <div class="opts">${cb(!openEnded, "na dobu určitou, do:")} ${line(openEnded ? "" : fmtDate(endDate))}</div>
+  <div class="opts">${cb(!openEnded, "na dobu určitou, do:")} ${dateIn(openEnded ? "" : endDate)}</div>
   <div class="opts">${cb(openEnded, "na dobu neurčitou")}</div>
   <div class="price">
     <div class="prow"><b>CENA PRONÁJMU:</b> ${rateText.length > 30 ? area(rateText) : line(rateText, "Kč/den")}</div>
@@ -156,7 +153,7 @@ ${PROTOCOL_CSS}</style></head><body>
 
   <h2>Potvrzení</h2>
   <p>Podpisem tohoto dokumentu nájemce potvrzuje převzetí výše uvedené pomůcky, seznámení s jejím používáním a souhlas s podmínkami pronájmu uvedenými v tomto dokumentu. Tento dokument zároveň slouží jako potvrzení o předání pomůcky a jako dohoda o jejím pronájmu.</p>
-  <div class="opts" style="margin-top:12px">V ${line("", "místo")} dne ${line("", "datum")}</div>
+  <div class="opts" style="margin-top:12px">V ${line("", "místo")} dne ${dateIn(todayISO())}</div>
   <div class="sign">
     <div class="pad"><canvas></canvas><div class="cap"><span>Podpis pronajímatele</span><button type="button">Smazat</button></div></div>
     <div class="pad"><canvas></canvas><div class="cap"><span>Podpis nájemce</span><button type="button">Smazat</button></div></div>
@@ -175,9 +172,34 @@ ${PROTOCOL_CSS}</style></head><body>
     <li>Při poškození nebo znečištění může být účtován poplatek</li>
     <li>Dezinfekce je v ceně půjčovného</li>
   </ul>
-</div>
+</div>`;
+
+  return writeEditable(window.open("", "_blank"), {
+    title: `Předávací protokol – ${esc(client?.name || "")}`,
+    pageHtml,
+    saveTo,
+  });
+}
+
+// Okno s upravitelným protokolem — nový i znovu otevřený uložený. Uložení
+// pošle podobu k tisku (html) i upravitelnou podobu (formHtml), opakované
+// uložení protokol přepíše.
+function writeEditable(w, { title, pageHtml, saveTo, protocolId = null, savedAt = null }) {
+  if (!w) return false;
+  const savedNote = savedAt
+    ? `<span class="ok">Uloženo ${esc(new Date(savedAt).toLocaleString("cs-CZ", { dateStyle: "medium", timeStyle: "short" }))}.</span> Můžeš upravit a uložit znovu.`
+    : "Doplň a zaškrtni políčka, oba se podepište a klepni na Uložit.";
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="cs"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<style>${PROTOCOL_CSS}</style></head><body>
+<div class="toolbar"><button id="save">${protocolId ? "Uložit změny" : "Uložit do appky"}</button> <button onclick="window.print()">Vytisknout / PDF</button> <button class="danger" id="del">Smazat</button>
+<div class="hint" id="hint">${savedNote}</div></div>
+${pageHtml}
 <script>
-// podpis prstem / myší: kreslení do plátna, které se vytiskne i uloží do PDF
+var SAVE = ${JSON.stringify({ ...(saveTo || {}), protocolId }).replace(/</g, "\\u003c")};
+// podpis prstem / myší; uložený podpis (data-sig) se při otevření vykreslí zpět
 document.querySelectorAll(".pad").forEach(function (pad) {
   var c = pad.querySelector("canvas"), ctx = c.getContext("2d"), drawing = false, last = null;
   function size() {
@@ -193,18 +215,22 @@ document.querySelectorAll(".pad").forEach(function (pad) {
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { c.addEventListener(t, function () { drawing = false; }); });
   pad.querySelector("button").addEventListener("click", function () { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.restore(); });
   size(); window.addEventListener("resize", size);
+  if (c.getAttribute("data-sig")) {
+    var im = new Image();
+    im.onload = function () { var r = c.getBoundingClientRect(); ctx.drawImage(im, 0, 0, r.width, r.height); };
+    im.src = c.getAttribute("data-sig");
+  }
 });
 
-var SAVE = ${JSON.stringify(saveTo || {}).replace(/</g, "\\u003c")};
 function isBlank(c) { var d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (var i = 3; i < d.length; i += 4) if (d[i]) return false; return true; }
-// "zapečení": políčka nahradí textem, zaškrtávátka znaky ☒/☐ a podpisy obrázky —
-// takhle se protokol uloží a už se nemění
+function czDate(iso) { var m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(iso || ""); return m ? (+m[3]) + ". " + (+m[2]) + ". " + m[1] : ""; }
+// podoba k tisku: políčka → text, zaškrtávátka → ☒/☐, podpisy → obrázky
 function bake() {
   var src = document.querySelector(".page"), page = src.cloneNode(true);
   var sIn = src.querySelectorAll(".in"), sCb = src.querySelectorAll(".cb input"), sCv = src.querySelectorAll(".pad canvas");
   page.querySelectorAll(".in").forEach(function (el, i) {
     var ta = el.tagName === "TEXTAREA", d = document.createElement(ta ? "div" : "span");
-    d.className = "val" + (ta ? " ta" : ""); d.textContent = sIn[i].value; el.replaceWith(d);
+    d.className = "val" + (ta ? " ta" : ""); d.textContent = el.type === "date" ? czDate(sIn[i].value) : sIn[i].value; el.replaceWith(d);
   });
   page.querySelectorAll(".cb input").forEach(function (el, i) {
     var x = document.createElement("span"); x.className = "chk"; x.textContent = sCb[i].checked ? "☒" : "☐"; el.replaceWith(x);
@@ -217,36 +243,55 @@ function bake() {
   page.querySelectorAll(".pad button").forEach(function (b) { b.remove(); });
   return page.outerHTML;
 }
-var btn = document.getElementById("save");
+// upravitelná podoba: aktuální hodnoty se zapíšou do atributů, podpisy do data-sig
+function serializeForm() {
+  var src = document.querySelector(".page"), page = src.cloneNode(true);
+  var sIn = src.querySelectorAll(".in"), sCb = src.querySelectorAll(".cb input"), sCv = src.querySelectorAll(".pad canvas");
+  page.querySelectorAll(".in").forEach(function (el, i) {
+    if (el.tagName === "TEXTAREA") el.textContent = sIn[i].value; else el.setAttribute("value", sIn[i].value);
+  });
+  page.querySelectorAll(".cb input").forEach(function (el, i) { if (sCb[i].checked) el.setAttribute("checked", ""); else el.removeAttribute("checked"); });
+  page.querySelectorAll(".pad canvas").forEach(function (el, i) {
+    el.removeAttribute("width"); el.removeAttribute("height");
+    if (isBlank(sCv[i])) el.removeAttribute("data-sig"); else el.setAttribute("data-sig", sCv[i].toDataURL("image/png"));
+  });
+  return page.outerHTML;
+}
+
+var btn = document.getElementById("save"), del = document.getElementById("del"), hint = document.getElementById("hint");
 if (!SAVE.reservationIds) btn.style.display = "none";
+if (!SAVE.protocolId) del.style.display = "none";
+function notify(msg) { try { if (window.opener) window.opener.postMessage(msg, SAVE.origin); } catch (e) {} }
 btn.addEventListener("click", function () {
   var pads = document.querySelectorAll(".pad canvas");
   if ((isBlank(pads[0]) || isBlank(pads[1])) && !confirm("Chybí jeden nebo oba podpisy. Uložit přesto?")) return;
-  var html = bake();
-  btn.disabled = true; btn.textContent = "Ukládám…";
-  fetch(SAVE.origin + "/api/protocols", {
-    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clientId: SAVE.clientId, reservationIds: SAVE.reservationIds, html: html })
-  }).then(function (r) {
-    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || ("chyba " + r.status)); });
-    return r.json();
-  }).then(function (saved) {
-    try { if (window.opener) window.opener.postMessage({ type: "protocol-saved", protocol: saved }, SAVE.origin); } catch (e) {}
-    document.querySelector(".page").outerHTML = html;
-    btn.style.display = "none";
-    document.getElementById("hint").innerHTML = '<span class="ok">✓ Uloženo do appky.</span> Najdeš ho u výpůjčky pod tlačítkem Protokol.';
-  }).catch(function (err) {
-    alert("Uložení se nepovedlo: " + err.message + " — protokol zůstává otevřený, zkus to znovu.");
-    btn.disabled = false; btn.textContent = "Uložit podepsaný do appky";
-  });
+  var body = { clientId: SAVE.clientId, reservationIds: SAVE.reservationIds, html: bake(), formHtml: serializeForm() };
+  var url = SAVE.origin + "/api/protocols" + (SAVE.protocolId ? "/" + encodeURIComponent(SAVE.protocolId) : "");
+  var label = btn.textContent; btn.disabled = true; btn.textContent = "Ukládám…";
+  fetch(url, { method: SAVE.protocolId ? "PUT" : "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || ("chyba " + r.status)); });
+      return r.json();
+    }).then(function (saved) {
+      SAVE.protocolId = saved.id;
+      notify({ type: "protocol-saved", protocol: saved });
+      btn.disabled = false; btn.textContent = "Uložit změny"; del.style.display = "";
+      var t = new Date().toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+      hint.innerHTML = '<span class="ok">✓ Uloženo do appky v ' + t + '.</span> Můžeš dál upravovat a uložit znovu.';
+    }).catch(function (err) {
+      alert("Uložení se nepovedlo: " + err.message + " — protokol zůstává otevřený, zkus to znovu.");
+      btn.disabled = false; btn.textContent = label;
+    });
 });
-</script>
-</body></html>`;
-
-  const w = window.open("", "_blank");
-  if (!w) return false;
-  w.document.open();
-  w.document.write(html);
+del.addEventListener("click", function () {
+  if (!confirm("Opravdu smazat uložený protokol? Nejde to vrátit.")) return;
+  fetch(SAVE.origin + "/api/protocols/" + encodeURIComponent(SAVE.protocolId), { method: "DELETE", credentials: "same-origin" }).then(function (r) {
+    if (!r.ok) throw new Error("chyba " + r.status);
+    notify({ type: "protocol-deleted", id: SAVE.protocolId });
+    document.body.innerHTML = '<p style="font-family:sans-serif;padding:20px">Protokol byl smazán. Okno můžeš zavřít.</p>';
+  }).catch(function (e) { alert("Smazání se nepovedlo: " + e.message); });
+});
+</script></body></html>`);
   w.document.close();
   return true;
 }
@@ -260,13 +305,23 @@ export function openSavedProtocol(id) {
   fetch(`${origin}/api/protocols/${encodeURIComponent(id)}`, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : r.json().then((e) => Promise.reject(new Error(e.error || `chyba ${r.status}`)))))
     .then((p) => {
+      if (p.formHtml) {
+        writeEditable(w, {
+          title: "Předávací protokol (uložený)",
+          pageHtml: p.formHtml,
+          saveTo: { origin, clientId: p.clientId, reservationIds: p.reservationIds },
+          protocolId: p.id,
+          savedAt: p.updatedAt,
+        });
+        return;
+      }
       const created = new Date(p.createdAt).toLocaleString("cs-CZ", { dateStyle: "medium", timeStyle: "short" });
       w.document.open();
       w.document.write(`<!doctype html><html lang="cs"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Předávací protokol (uložený)</title>
 <style>${PROTOCOL_CSS}</style></head><body>
 <div class="toolbar"><button onclick="window.print()">Vytisknout / uložit jako PDF</button><button class="danger" id="del">Smazat</button>
-<div class="hint" id="hint">Uložený a podepsaný protokol z ${esc(created)}. Nejde upravit — při opravě ho smaž a podepište nový.</div></div>
+<div class="hint" id="hint">Uložený a podepsaný protokol z ${esc(created)}. Tento starší protokol nejde upravit — při opravě ho smaž a podepište nový.</div></div>
 ${p.html}
 <script>
 var ID = ${JSON.stringify(p.id)}, ORIGIN = ${JSON.stringify(origin)};
