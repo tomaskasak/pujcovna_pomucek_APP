@@ -165,3 +165,7 @@ CREATE TABLE IF NOT EXISTS protocols (
 );
 CREATE INDEX IF NOT EXISTS idx_protocols_reservations ON protocols USING GIN (reservation_ids);
 ALTER TABLE protocols ENABLE ROW LEVEL SECURITY;
+-- upravitelná podoba protokolu (políčka, zaškrtávátka, podpisy), aby šel znovu
+-- otevřít, upravit a přeuložit; html výše je podoba k tisku
+ALTER TABLE protocols ADD COLUMN IF NOT EXISTS form_html TEXT;
+ALTER TABLE protocols ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;

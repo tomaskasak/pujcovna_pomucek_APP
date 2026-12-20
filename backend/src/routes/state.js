@@ -17,7 +17,7 @@ router.get(
       pool.query(`SELECT * FROM services ORDER BY sort_order`),
       pool.query(`SELECT id, item_id FROM item_photos ORDER BY sort_order`),
       pool.query(`SELECT * FROM sales ORDER BY date DESC, created_at DESC`),
-      pool.query(`SELECT id, client_id, reservation_ids, created_at FROM protocols ORDER BY created_at`),
+      pool.query(`SELECT id, client_id, reservation_ids, created_at, updated_at FROM protocols ORDER BY created_at`),
     ]);
     const photoIdsByItem = {};
     photos.rows.forEach((p) => {
